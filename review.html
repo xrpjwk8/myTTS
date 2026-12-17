@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>myTTS 복습 노트 — 내 목소리 TTS 만들기</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212a; --line:#2a2f3a;
+    --text:#e6e8ee; --muted:#9aa3b2; --accent:#7aa2ff; --good:#5ad6a0; --warn:#ffcb6b; --bad:#ff7a8a;
+    --code:#0b0d11;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  a{color:var(--accent)}
+  .layout{display:grid;grid-template-columns:240px minmax(0,1fr);max-width:1180px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line)}
+  nav h2{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;text-transform:uppercase}
+  nav a{display:block;color:var(--muted);text-decoration:none;padding:5px 10px;border-radius:8px;font-size:14px;line-height:1.5}
+  nav a:hover{background:var(--panel);color:var(--text)}
+  nav a.sub{padding-left:22px;font-size:13px}
+  main{padding:40px 44px 120px;min-width:0}
+  h1{font-size:34px;line-height:1.3;margin:0 0 8px}
+  .lead{color:var(--muted);margin:0 0 28px}
+  h2{font-size:25px;margin:64px 0 6px;padding-top:12px;border-top:1px solid var(--line)}
+  h2 .no{color:var(--accent);margin-right:8px}
+  h3{font-size:18px;margin:32px 0 6px}
+  p{margin:10px 0}
+  ul,ol{padding-left:22px}
+  li{margin:5px 0}
+  code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13.5px ui-monospace,Menlo,monospace;color:#cfe0ff}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;font:13px/1.6 ui-monospace,Menlo,monospace}
+  pre code{border:0;padding:0;background:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+  .card h4{margin:0 0 6px;font-size:15px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.good{color:var(--good);border-color:#1f5c46}
+  .tag.warn{color:var(--warn);border-color:#6b5520}
+  .tag.bad{color:var(--bad);border-color:#6b2a33}
+  .callout{border-left:3px solid var(--accent);background:var(--panel);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+  .callout.warn{border-color:var(--warn)} .callout.good{border-color:var(--good)} .callout.bad{border-color:var(--bad)}
+  .callout b.t{display:block;margin-bottom:2px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-weight:600}
+  .flow svg{width:100%;height:auto}
+  .tl{position:relative;margin:18px 0 0;padding-left:26px}
+  .tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .tl .it{position:relative;margin:0 0 20px}
+  .tl .it::before{content:"";position:absolute;left:-26px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--bg)}
+  .tl .it.bad::before{background:var(--bad)} .tl .it.good::before{background:var(--good)} .tl .it.warn::before{background:var(--warn)}
+  .tl .it b{display:block}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:600}
+  details[open] summary{margin-bottom:6px}
+  .quiz summary::marker{color:var(--accent)}
+  .kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;background:var(--panel2)}
+  @media (max-width:860px){.layout{grid-template-columns:1fr}nav{display:none}main{padding:28px 18px 80px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <h2>목차</h2>
+  <a href="#overview">1. 프로젝트 한눈에</a>
+  <a href="#flow">2. 전체 과정 플로우</a>
+  <a href="#theory">3. 이론: TTS와 음성 복제</a>
+  <a class="sub" href="#theory-kinds">3-1. 복제 방식 3가지</a>
+  <a class="sub" href="#theory-arch">3-2. GPT-SoVITS 구조</a>
+  <a class="sub" href="#theory-v2pro">3-3. v2Pro가 뭐가 다른가</a>
+  <a class="sub" href="#theory-g2p">3-4. 한국어 처리(G2P)</a>
+  <a href="#data">4. 데이터 준비</a>
+  <a href="#train">5. 훈련 방식</a>
+  <a class="sub" href="#train-stages">5-1. 학습 단계</a>
+  <a class="sub" href="#train-params">5-2. 하이퍼파라미터</a>
+  <a class="sub" href="#train-choose">5-3. 체크포인트 고르기</a>
+  <a href="#infer">6. 추론과 서버</a>
+  <a href="#trial">7. 시행착오 타임라인</a>
+  <a href="#lessons">8. 교훈 모음</a>
+  <a href="#redo">9. 다시 학습하려면</a>
+  <a href="#ethics">10. 윤리와 한계</a>
+  <a href="#quiz">11. 복습 퀴즈</a>
+  <a href="#glossary">12. 용어집</a>
+</nav>
+
+<main>
+<h1>myTTS 복습 노트</h1>
+<p class="lead">내 목소리를 복제하는 “미니 ElevenLabs”를 만들면서 한 것, 막힌 것, 알게 된 것을 한곳에 정리했어. 위에서부터 읽으면 흐름이 이어지고, 필요한 부분만 골라 봐도 돼.</p>
+
+<!-- 1 -->
+<h2 id="overview"><span class="no">1</span>프로젝트 한눈에</h2>
+<div class="grid">
+  <div class="card"><h4>목표</h4>내 목소리로 글을 읽어 주는 TTS를 내 Mac에서 무제한으로 돌린다.</div>
+  <div class="card"><h4>선택한 모델</h4>GPT-SoVITS v2Pro. XTTS-v2와 비교해 한국어가 더 자연스러워서 채택.</div>
+  <div class="card"><h4>학습 환경</h4>Google Colab 무료 T4 GPU. 학습만 클라우드에서 하고, 쓸 때는 로컬 CPU.</div>
+  <div class="card"><h4>최종 결과</h4>SoVITS 8 epoch + GPT 12 epoch, 126클립 약 9.9분으로 학습. 발음이 또렷해짐.</div>
+</div>
+
+<table>
+  <tr><th>구분</th><th>1차</th><th>2차(현재)</th></tr>
+  <tr><td>데이터</td><td>59클립 / 4.9분</td><td>126클립 / 9.9분 (1차 + 재녹음 67클립)</td></tr>
+  <tr><td>설정</td><td colspan="2">v2Pro, SoVITS 8 epoch, GPT 12 epoch, batch 7</td></tr>
+  <tr><td>결과</td><td>음색은 좋지만 “어떻게→어떠게”처럼 ㅎ 받침이 뭉개짐</td><td>발음이 훨씬 또렷해짐 (사용자 청취 평가)</td></tr>
+</table>
+
+<!-- 2 -->
+<h2 id="flow"><span class="no">2</span>전체 과정 플로우</h2>
+<p>녹음 → 전처리 → 학습 → 비교 → 서버 배포 순서야. 문제가 생기면 녹음 단계로 돌아가는 고리가 있다는 점이 핵심이야.</p>
+<div class="card flow">
+<svg viewBox="0 0 1000 330" role="img" aria-label="전체 파이프라인">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7aa2ff"/></marker>
+  </defs>
+  <style>
+    .b{fill:#1d212a;stroke:#2a2f3a;stroke-width:1.5}
+    .t{fill:#e6e8ee;font:600 15px -apple-system,"Apple SD Gothic Neo",sans-serif}
+    .s{fill:#9aa3b2;font:12.5px -apple-system,"Apple SD Gothic Neo",sans-serif}
+    .l{stroke:#7aa2ff;stroke-width:2;fill:none}
+    .lb{stroke:#ffcb6b;stroke-width:2;fill:none;stroke-dasharray:6 5}
+  </style>
+  <rect class="b" x="10" y="30" width="170" height="78" rx="12"/><text class="t" x="95" y="62" text-anchor="middle">1. 녹음</text><text class="s" x="95" y="84" text-anchor="middle">대본 읽기 (m4a)</text>
+  <rect class="b" x="215" y="30" width="170" height="78" rx="12"/><text class="t" x="300" y="62" text-anchor="middle">2. 전처리</text><text class="s" x="300" y="84" text-anchor="middle">변환·슬라이스·전사</text>
+  <rect class="b" x="420" y="30" width="170" height="78" rx="12"/><text class="t" x="505" y="62" text-anchor="middle">3. 데이터 정리</text><text class="s" x="505" y="84" text-anchor="middle">train.list + wavs.zip</text>
+  <rect class="b" x="625" y="30" width="170" height="78" rx="12"/><text class="t" x="710" y="62" text-anchor="middle">4. Colab 학습</text><text class="s" x="710" y="84" text-anchor="middle">SoVITS → GPT (T4)</text>
+  <rect class="b" x="830" y="30" width="160" height="78" rx="12"/><text class="t" x="910" y="62" text-anchor="middle">5. 가중치 다운</text><text class="s" x="910" y="84" text-anchor="middle">.pth + .ckpt</text>
+  <path class="l" d="M180 69 H215" marker-end="url(#ar)"/><path class="l" d="M385 69 H420" marker-end="url(#ar)"/><path class="l" d="M590 69 H625" marker-end="url(#ar)"/><path class="l" d="M795 69 H830" marker-end="url(#ar)"/>
+
+  <rect class="b" x="830" y="190" width="160" height="78" rx="12"/><text class="t" x="910" y="222" text-anchor="middle">6. A/B 비교</text><text class="s" x="910" y="244" text-anchor="middle">귀로 + CER</text>
+  <rect class="b" x="625" y="190" width="170" height="78" rx="12"/><text class="t" x="710" y="222" text-anchor="middle">7. 서버 반영</text><text class="s" x="710" y="244" text-anchor="middle">models/me 교체</text>
+  <rect class="b" x="420" y="190" width="170" height="78" rx="12"/><text class="t" x="505" y="222" text-anchor="middle">8. 웹 UI 사용</text><text class="s" x="505" y="244" text-anchor="middle">FastAPI + Chrome</text>
+  <rect class="b" x="215" y="190" width="170" height="78" rx="12"/><text class="t" x="300" y="222" text-anchor="middle">9. 정리</text><text class="s" x="300" y="244" text-anchor="middle">런타임 삭제·백업</text>
+  <path class="l" d="M910 108 V190" marker-end="url(#ar)"/><path class="l" d="M830 229 H795" marker-end="url(#ar)"/><path class="l" d="M625 229 H590" marker-end="url(#ar)"/><path class="l" d="M420 229 H385" marker-end="url(#ar)"/>
+
+  <path class="lb" d="M505 268 V310 H95 V108" marker-end="url(#ar)"/>
+  <text class="s" x="300" y="304" text-anchor="middle" style="fill:#ffcb6b">발음이 뭉개지면 해당 발음 위주로 재녹음 → 다시 학습 (이번에 실제로 한 것)</text>
+</svg>
+</div>
+
+<h3>단계별 담당 파일</h3>
+<table>
+  <tr><th>단계</th><th>파일 / 도구</th></tr>
+  <tr><td>녹음 대본</td><td><code>record_script.md</code> (파트 1~4), <code>record_script2.md</code> (파트 5~8, ㅎ 받침·격음화·연음 위주)</td></tr>
+  <tr><td>전처리 1차</td><td><code>prep.sh</code>, <code>slice_data.py</code>, <code>transcribe_align.py</code>, <code>finalize_data.py</code></td></tr>
+  <tr><td>전처리 2차</td><td><code>prep2.py</code>, <code>finalize_data2.py</code></td></tr>
+  <tr><td>학습</td><td>Colab 노트북 + GPT-SoVITS WebUI (<code>colab_train.ipynb</code>)</td></tr>
+  <tr><td>비교</td><td><code>ft_compare.py</code>, <code>ft_cer.py</code>, <code>ab_v2.py</code></td></tr>
+  <tr><td>서비스</td><td><code>server.py</code>, <code>static/index.html</code>, <code>run.sh</code></td></tr>
+</table>
+
+<!-- 3 -->
+<h2 id="theory"><span class="no">3</span>이론: TTS와 음성 복제</h2>
+
+<h3 id="theory-kinds">3-1. 음성 복제 방식 3가지</h3>
+<table>
+  <tr><th>방식</th><th>필요 데이터</th><th>장점</th><th>단점</th></tr>
+  <tr><td><b>제로샷(zero-shot)</b></td><td>3~10초 참조 음성 + 그 전사</td><td>학습 없이 즉시</td><td>음색 유사도와 억양이 불안정, 한국어 품질 한계</td></tr>
+  <tr><td><b>퓨샷 파인튜닝</b> (이번에 선택)</td><td>수 분~수십 분</td><td>내 음색·말투를 모델이 직접 학습, 품질이 확 오름</td><td>GPU 학습 필요, 데이터 품질에 민감</td></tr>
+  <tr><td><b>풀 학습</b></td><td>수십 시간</td><td>최고 품질</td><td>개인이 하기엔 비현실적</td></tr>
+</table>
+<div class="callout"><b class="t">핵심 직관</b>제로샷은 “이 사람 목소리 느낌으로 읽어 봐”라는 힌트만 주는 것이고, 파인튜닝은 모델 가중치를 내 목소리 쪽으로 실제로 옮기는 것이야. 그래서 적은 데이터로도 훨씬 닮아져.</div>
+
+<h3 id="theory-arch">3-2. GPT-SoVITS 구조: 두 단계로 말을 만든다</h3>
+<p>GPT-SoVITS는 TTS를 <b>“무엇을 어떤 리듬으로 말할지”</b>와 <b>“그걸 누구 목소리로 소리 내는지”</b> 두 문제로 쪼개 해결해.</p>
+<div class="grid">
+  <div class="card">
+    <h4>① GPT (text → semantic tokens)</h4>
+    <p>글자(음소)를 받아 <b>의미 토큰</b>(말의 내용·운율·억양·속도를 담은 이산 코드)을 자기회귀로 하나씩 생성한다. LLM이 다음 단어를 예측하듯 다음 음성 토큰을 예측해.</p>
+    <p><span class="tag good">담당</span>운율, 리듬, 억양, 말 속도, 쉼</p>
+    <p>참조 음성의 토큰을 앞에 프롬프트로 붙여서, 그 사람의 말투 흐름을 이어받게 해.</p>
+  </div>
+  <div class="card">
+    <h4>② SoVITS (tokens → waveform)</h4>
+    <p>VITS 계열 디코더. 의미 토큰과 참조 음성의 음색 정보를 받아 <b>실제 파형</b>으로 바꿔.</p>
+    <p><span class="tag good">담당</span>음색(목소리 질감), 음질, 파형 생성</p>
+    <p>토큰은 SSL(자기지도 음성 표현) 특징을 양자화해서 만든 것이라, 사람 목소리와 상관없이 “말의 내용”에 가까워.</p>
+  </div>
+</div>
+<div class="callout good"><b class="t">우리 실험이 이론과 맞아떨어진 지점</b>A/B 비교에서 GPT epoch를 높일수록 “내 실제 말투”에 가까워졌고, SoVITS epoch는 음색 쪽에 영향을 줬어. 위의 역할 분담 그대로야.</div>
+
+<h4>추론 한 번의 흐름</h4>
+<pre><code>입력 문장  ──(G2P)──▶ 음소열 ┐
+                             ├─▶ GPT ─▶ 의미 토큰 ─┐
+참조 음성의 토큰 + 전사 ──────┘                    ├─▶ SoVITS ─▶ 파형(wav)
+참조 음성의 음색 정보 ────────────────────────────┘</code></pre>
+<p>그래서 <b>참조 음성(ref)</b>이 중요해. 같은 모델이라도 차분한 ref를 주면 차분하게, 밝은 ref를 주면 밝게 읽는 이유야. 우리 UI의 “기본/차분/밝게”가 이 원리야.</p>
+
+<h3 id="theory-v2pro">3-3. v2Pro가 뭐가 다른가</h3>
+<ul>
+  <li>v2 대비 <b>화자 임베딩(speaker verification) 특징</b>을 추가로 써서 음색 유사도를 끌어올린 버전.</li>
+  <li>사전학습 가중치가 달라서 학습 때 버전을 <b>v2Pro</b>로 정확히 맞춰야 해. 추론 때도 같은 버전(<code>--version v2Pro</code>)으로 불러와야 해.</li>
+  <li>버전이 어긋나면 로드 에러나 이상한 소리가 나. 이게 서버에서 <code>TTS_Config({"custom": section})</code>로 가중치를 명시해서 불러온 이유 중 하나야.</li>
+</ul>
+
+<h3 id="theory-g2p">3-4. 한국어 처리와 “뭉개짐”의 정체</h3>
+<ul>
+  <li>텍스트는 먼저 <b>G2P(grapheme-to-phoneme)</b>로 소리 나는 대로의 음소열로 바뀐다. 한국어는 연음·격음화·ㅎ 탈락 같은 규칙이 많아서 이 단계가 중요해.</li>
+  <li>예: “어떻게”는 [어떠케]처럼 <b>ㅎ+ㄱ → ㅋ(격음화)</b>이 일어나는 단어야. 우리가 들은 “어떠게”는 이 ㅋ 소리가 약해져 ㄱ처럼 들린 거야.</li>
+  <li>모델은 <b>학습 데이터에서 본 소리만</b> 안정적으로 낼 수 있어. ㅎ 받침·격음화가 포함된 문장이 적으면 그 소리가 흐릿해져.</li>
+</ul>
+<div class="callout warn"><b class="t">그래서 해결책은 “데이터”였다</b>시드·온도·표기를 바꿔도 소용없고, 해당 발음을 많이 담은 문장을 다시 녹음해 학습시켰더니 해결됐어. 증상이 모델 설정이 아니라 <b>데이터 분포</b>에서 온 문제였다는 뜻이야.</div>
+
+<!-- 4 -->
+<h2 id="data"><span class="no">4</span>데이터 준비</h2>
+<p>파인튜닝의 품질은 <b>“깨끗한 음성 + 정확한 전사”</b>가 거의 전부야. 모델 설정보다 이게 먼저야.</p>
+
+<h3>처리 파이프라인</h3>
+<ol>
+  <li><b>변환</b>: m4a → 32kHz mono wav (<code>ffmpeg -ac 1 -ar 32000</code>). 2차에는 <code>highpass=f=70</code>으로 70Hz 이하 저역 잡음(웅웅 소리)을 제거.</li>
+  <li><b>슬라이싱</b>: 긴 녹음을 무음 구간 기준으로 3~10초 조각으로 자른다 (GPT-SoVITS의 <code>slicer2</code>, 임계 −40 dB 등).</li>
+  <li><b>전사(ASR)</b>: faster-whisper(small)로 각 조각의 글자를 얻는다.</li>
+  <li><b>대본 정렬</b>: Whisper 결과를 <b>원래 대본</b>과 <code>difflib</code>로 맞춰서, 오타 가득한 ASR 결과 대신 <b>정확한 대본 문장</b>을 라벨로 쓴다.</li>
+  <li><b>재녹음 처리</b>: 같은 문장을 여러 번 읽었으면 <b>마지막 테이크만</b> 남긴다 (사용자 지시).</li>
+  <li><b>수동 보정</b>: 정렬 점수가 낮은 조각(숫자 표기, 읽다 만 문장)은 Whisper medium으로 확인해 라벨을 직접 지정하거나 제외.</li>
+  <li><b>패키징</b>: <code>train.list</code>(경로|화자|언어|텍스트) + <code>wavs/</code>를 zip으로 묶어 Colab에 업로드.</li>
+</ol>
+
+<h3>좋은 데이터의 조건</h3>
+<table>
+  <tr><th>항목</th><th>기준 / 우리 값</th></tr>
+  <tr><td>총 길이</td><td>5~10분이면 파인튜닝 가능. 우리는 최종 9.9분</td></tr>
+  <tr><td>클립 길이</td><td>3~10초 (우리 2.8~9.3초). 너무 짧으면 운율 학습이 안 되고 너무 길면 메모리 부담</td></tr>
+  <tr><td>잡음</td><td>우리 새 녹음 노이즈 플로어 약 −82 dB로 매우 깨끗</td></tr>
+  <tr><td>전사 정확도</td><td>글자가 소리와 어긋나면 모델이 엉뚱한 소리를 배움. 정렬 + 수동 보정으로 해결</td></tr>
+  <tr><td>다양성</td><td>평서/의문/감탄, 숫자, 받침·연음 문장을 골고루</td></tr>
+</table>
+<div class="callout"><b class="t">녹음 팁</b>조용한 곳, 같은 마이크, 일정한 거리, 일정한 목소리 톤. 틀리면 그 문장을 처음부터 다시 읽고 마지막 버전만 쓴다.</div>
+
+<!-- 5 -->
+<h2 id="train"><span class="no">5</span>훈련 방식</h2>
+
+<h3 id="train-stages">5-1. 학습 단계 (GPT-SoVITS WebUI)</h3>
+<table>
+  <tr><th>단계</th><th>하는 일</th><th>결과물</th></tr>
+  <tr><td><b>1Aa</b> 토크나이즈 + BERT</td><td>텍스트를 음소열로, 문맥 특징(BERT)을 추출</td><td>2-name2text.txt 등</td></tr>
+  <tr><td><b>1Ab</b> SSL 특징</td><td>각 wav에서 자기지도 음성 특징(cnhubert)을 추출 (+ v2Pro는 화자 특징)</td><td>4-cnhubert/, 5-wav32k/</td></tr>
+  <tr><td><b>1Ac</b> 의미 토큰</td><td>SSL 특징을 양자화해 semantic token으로 변환</td><td>6-name2semantic.tsv</td></tr>
+  <tr><td colspan="3">위 세 단계를 한 번에 돌리는 것이 <b>1Aabc 원클릭 포맷팅</b> (우리가 쓴 방법, 약 100~200초)</td></tr>
+  <tr><td><b>1Ba</b> SoVITS 학습</td><td>디코더(음색·음질)를 내 목소리로 파인튜닝</td><td><code>SoVITS_weights_v2Pro/me_e8_s152.pth</code></td></tr>
+  <tr><td><b>1Bb</b> GPT 학습</td><td>의미 토큰 예측기(운율·억양)를 파인튜닝</td><td><code>GPT_weights_v2Pro/me-e12.ckpt</code></td></tr>
+</table>
+<p>SoVITS와 GPT는 <b>서로 독립적으로 학습</b>해. T4 한 장이라 순서대로 하나씩 돌렸고, 2차 기준 SoVITS 약 8분, GPT 약 10분 걸렸어.</p>
+
+<h3 id="train-params">5-2. 하이퍼파라미터 이해</h3>
+<table>
+  <tr><th>항목</th><th>우리 값</th><th>의미 / 감각</th></tr>
+  <tr><td>epoch</td><td>SoVITS 8, GPT 12</td><td>전체 데이터를 몇 번 훑었는가. <b>너무 많으면 과적합</b>(학습 문장만 잘 읽고 새 문장에서 이상). 적으면 덜 닮음</td></tr>
+  <tr><td>batch size</td><td>7</td><td>한 번에 보는 클립 수. T4 메모리(15GB) 안에서 안전한 값</td></tr>
+  <tr><td>save every</td><td>SoVITS 2, GPT 4</td><td>몇 epoch마다 체크포인트를 저장할지. 저장해 두면 <b>중간 epoch끼리 비교</b>할 수 있어</td></tr>
+  <tr><td>learning rate 가중치</td><td>기본 0.4</td><td>사전학습 가중치를 얼마나 세게 바꿀지. 기본값 유지</td></tr>
+  <tr><td>DPO</td><td>끔</td><td>실험적 기능. 쓰지 않음</td></tr>
+</table>
+<div class="callout warn"><b class="t">과적합 신호</b>학습 문장은 완벽한데 새 문장에서 발음이 뭉개지거나 소리가 갈라지면 epoch가 과한 것이야. 적은 데이터일수록 epoch를 낮게 시작해서 늘려 가는 게 안전해.</div>
+
+<h3 id="train-choose">5-3. 체크포인트 고르기: 숫자가 아니라 귀로</h3>
+<ul>
+  <li>SoVITS(e2/e4/e6/e8)와 GPT(e8/e12)를 <b>조합별로</b> 같은 문장으로 합성해 비교했어 (<code>ft_compare.py</code>, 18가지).</li>
+  <li>Whisper로 합성음을 다시 받아쓰게 해서 <b>CER(글자 오류율)</b>도 쟀어. 6개 조합 모두 0.015~0.054로 안정적이었어.</li>
+  <li>하지만 CER은 <b>뭉개진 발음을 못 잡아.</b> Whisper가 문맥으로 알아서 고쳐 적기 때문이야. 결국 최종 선택은 사람의 귀였어.</li>
+</ul>
+
+<!-- 6 -->
+<h2 id="infer"><span class="no">6</span>추론과 서버</h2>
+<h3>구조</h3>
+<pre><code>Chrome UI (static/index.html)
+   │  POST /tts {text, ref_id, speed, temperature, top_k, seed}
+   ▼
+FastAPI (server.py, 127.0.0.1:8000)
+   │  모델은 시작 시 한 번만 로드, 요청은 락으로 한 번에 하나씩
+   ▼
+GPT-SoVITS TTS (CPU, 문장당 3~4초)  →  WAV(PCM 16bit) 응답</code></pre>
+<table>
+  <tr><th>엔드포인트</th><th>역할</th></tr>
+  <tr><td><code>GET /</code></td><td>웹 UI</td></tr>
+  <tr><td><code>GET /health</code></td><td>서버·모델 상태 확인</td></tr>
+  <tr><td><code>GET /refs</code></td><td>톤 참조 목록(기본/차분/밝게)</td></tr>
+  <tr><td><code>POST /tts</code></td><td>음성 합성, 헤더에 <code>X-Audio-Seconds</code>, <code>X-Gen-Seconds</code></td></tr>
+</table>
+
+<h3>생성 옵션이 하는 일</h3>
+<table>
+  <tr><th>옵션</th><th>효과</th></tr>
+  <tr><td><b>ref(톤)</b></td><td>말투·감정의 기준. 가장 체감이 큰 옵션</td></tr>
+  <tr><td><b>speed</b></td><td>말 속도 (0.6~1.4)</td></tr>
+  <tr><td><b>temperature</b></td><td>GPT 샘플링의 무작위성. 낮으면 안정적·단조, 높으면 다양하지만 불안정</td></tr>
+  <tr><td><b>top_k</b></td><td>다음 토큰 후보를 상위 k개로 제한. 낮을수록 보수적</td></tr>
+  <tr><td><b>seed</b></td><td>같은 시드면 같은 결과. 마음에 드는 걸 재현할 때 사용</td></tr>
+</table>
+<div class="callout good"><b class="t">온디바이스</b>추론은 Mac CPU에서만 돌고 서버는 <code>127.0.0.1</code>에만 열려 있어서 텍스트·음성이 밖으로 나가지 않아. 사용량 제한이 없고 인터넷도 필요 없어. 제약은 속도(문장당 3~4초)와 입력 길이(500자)야.</div>
+
+<!-- 7 -->
+<h2 id="trial"><span class="no">7</span>시행착오 타임라인</h2>
+<div class="tl">
+  <div class="it"><b>모델 선택: XTTS-v2 vs GPT-SoVITS</b>둘 다 설치해 같은 문장으로 비교. GPT-SoVITS가 한국어 억양이 더 자연스러워 채택.</div>
+  <div class="it bad"><b>제로샷 첫 결과: 떨림, 어색한 억양</b>학습 없이 참조 음성만 쓰니 음색이 흔들리고 억양이 부자연. → 파인튜닝이 필요하다는 근거.</div>
+  <div class="it"><b>데이터 추가 녹음</b>6초 참조용 → 파트 1~4(약 5분)로 늘림. 슬라이스 + Whisper 전사 + 대본 정렬로 59클립 정리.</div>
+  <div class="it bad"><b>Colab 설정 난관 모음</b>
+    <ul>
+      <li>기본 Python 3.13이라 호환 안 됨 → <b>uv로 Python 3.11 가상환경</b>(<code>/content/venv</code>) 생성</li>
+      <li>gradio 공유 터널이 막힘 → <b>Colab 포트 프록시 URL</b>로 접속하고 <code>GRADIO_ROOT_PATH</code> 지정</li>
+      <li>원클릭 포맷팅이 “Error” → 로그에서 matplotlib 백엔드 오류 발견, <code>MPLBACKEND=Agg</code>로 해결</li>
+      <li>새 계정에서 “localhost not accessible” → <b>fastapi 0.115.14 / starlette 0.46.2로 버전 고정</b>하니 해결</li>
+    </ul>
+  </div>
+  <div class="it"><b>1차 학습 + 조합 비교</b>SoVITS e8 + GPT e12가 가장 비슷. “GPT가 말투, SoVITS가 음색”이라는 구조를 귀로 확인.</div>
+  <div class="it bad"><b>다운로드 실패</b>내장 브라우저는 파일 저장이 안 돼서 사용자가 자기 Chrome으로 직접 받음. (이후에도 업로드/다운로드는 사용자 몫)</div>
+  <div class="it"><b>서버 + 웹 UI 구현</b>FastAPI로 모델 1회 로드, 톤 선택(기본/차분/밝게) 추가.</div>
+  <div class="it warn"><b>소리가 안 들림</b>WAV는 정상(피크 0.49). 내장 브라우저 창에 오디오 출력이 없던 것. Chrome/Safari로 열면 해결.</div>
+  <div class="it bad"><b>발음 뭉개짐: “어떻게 → 어떠게”</b>
+    시드·온도·표기 바꿔 4가지를 시도했지만 모두 똑같이 뭉개짐. Whisper는 이를 못 잡음(자동 교정). → <b>원인은 데이터</b>로 결론.
+  </div>
+  <div class="it"><b>2차 데이터 설계</b>ㅎ 받침·격음화·연음 위주 72문장 대본(<code>record_script2.md</code>) 작성 후 파트 5~8 재녹음(517초).</div>
+  <div class="it warn"><b>정렬 문제들</b>Whisper가 “팔월 이십오 일”을 “8월 25일”처럼 숫자로 적어 정렬 점수가 낮음, 읽다 만 문장, 모호한 “모이는/보이는”. → 수동 라벨링 / 제외 목록 관리.</div>
+  <div class="it bad"><b>Colab GPU 한도 소진</b>“Cannot connect to GPU backend”. 한도는 <b>계정별</b>이라 다른 계정으로 로그인해 해결.</div>
+  <div class="it bad"><b>업로드 실수</b>v1 zip을 잘못 올림. 업로드 셀이 기존 폴더를 지우고 새 zip을 푸는 구조로 고치고, 출력에서 <b>wavs 126 / lines 126</b>을 확인.</div>
+  <div class="it good"><b>2차 학습 성공 + 채택</b>126클립으로 재학습, 같은 문장 A/B에서 발음이 훨씬 또렷해짐. 이전 모델은 <code>models/me_v1/</code>에 백업, 서버 재시작, Colab 런타임 삭제.</div>
+  <div class="it good"><b>마무리</b><code>run.sh</code> 작성, GitHub 비공개 레포 푸시(음성 데이터·가중치 제외), 후속 과제 기록.</div>
+</div>
+
+<!-- 8 -->
+<h2 id="lessons"><span class="no">8</span>교훈 모음</h2>
+<div class="grid">
+  <div class="card"><h4>1. 증상의 원인을 구분하라</h4>뭉개짐은 설정 문제처럼 보였지만 데이터 분포 문제였어. 설정을 여러 개 바꿔 보고 안 되면 데이터를 의심해.</div>
+  <div class="card"><h4>2. 자동 평가의 맹점</h4>Whisper CER은 뭉개진 발음을 못 잡았어. 음질·발음은 결국 사람 귀로 확인해.</div>
+  <div class="card"><h4>3. 필요한 소리를 겨냥해 녹음하라</h4>약한 발음(ㅎ 받침, 격음화)만 골라 담은 대본이 단순 분량 늘리기보다 효과가 컸어.</div>
+  <div class="card"><h4>4. 체크포인트는 여러 개 저장</h4>중간 epoch를 남겨 두면 과적합 여부를 비교해 고를 수 있어.</div>
+  <div class="card"><h4>5. 환경은 버전 고정</h4>Colab은 기본 Python이 바뀐다. venv + 패키지 버전 고정(<code>requirements.lock.txt</code>)이 재현성의 핵심.</div>
+  <div class="card"><h4>6. 클라우드 자원은 계정 단위 한도</h4>무료 GPU는 막힐 수 있으니 대기하거나 다른 계정을 쓰고, 학습 후엔 런타임과 업로드 데이터를 지워.</div>
+  <div class="card"><h4>7. 백업 후 교체</h4>새 모델로 바꾸기 전에 <code>models/me_v1/</code>로 이전 모델을 보관해서 언제든 되돌릴 수 있게 했어.</div>
+  <div class="card"><h4>8. 사람이 해야 하는 단계 구분</h4>로그인, 파일 선택, 다운로드는 자동화가 안 돼. 이런 단계를 미리 알고 일정에 넣어.</div>
+</div>
+
+<!-- 9 -->
+<h2 id="redo"><span class="no">9</span>다시 학습하려면 (체크리스트)</h2>
+<ol>
+  <li>대본을 읽고 녹음 (10분 이상, 약한 발음 위주 보충)</li>
+  <li><code>recordings/</code>에 저장 → <code>prep2.py</code>로 변환·슬라이스·전사·정렬 → <code>finalize_data2.py</code>로 <code>train.list</code> + <code>wavs/</code> zip 생성</li>
+  <li>Colab에서 T4 런타임 → 설치 셀 → zip 업로드(<b>직접 선택</b>) → 개수 확인 → WebUI 실행</li>
+  <li>WebUI: 실험명 입력, 버전 <b>v2Pro</b>, <code>/content/sovits_train/train.list</code>, <code>/content/sovits_train/wavs</code> → 1Aabc → SoVITS 8 epoch → GPT 12 epoch</li>
+  <li>가중치 zip 만들어 <b>직접 다운로드</b></li>
+  <li><code>weights2/</code>류 새 폴더에 풀고 같은 문장으로 A/B 비교 → 귀로 선택</li>
+  <li>이전 모델 백업 → <code>models/me/</code> 교체 → <code>./run.sh</code> 재시작</li>
+  <li>Colab 런타임 삭제, Drive의 노트북·데이터 정리</li>
+</ol>
+<pre><code># 서버 켜기
+./run.sh
+
+# 서버 헬스 체크
+curl http://127.0.0.1:8000/health</code></pre>
+
+<!-- 10 -->
+<h2 id="ethics"><span class="no">10</span>윤리와 한계</h2>
+<div class="callout bad"><b class="t">원칙</b>복제는 <b>본인 목소리</b>이거나 <b>당사자의 명시적 동의</b>가 있을 때만 해. 합성음을 공유할 때는 AI로 만든 음성임을 밝혀. 음성 데이터와 가중치는 개인 데이터라 레포에 올리지 않았어.</div>
+<ul>
+  <li><b>속도</b>: CPU 추론이라 문장당 3~4초. 실시간 대화에는 느려.</li>
+  <li><b>길이</b>: 입력 500자 제한. 긴 글은 문장 단위로 나눠 이어 붙이는 기능이 필요해 (후속 과제).</li>
+  <li><b>감정 표현</b>: 참조 음성의 톤을 따라가는 정도. 세밀한 감정 제어는 어려워.</li>
+  <li><b>드문 발음</b>: 데이터에 없던 소리는 여전히 흐려질 수 있어. 그땐 그 발음을 보충 녹음해 재학습.</li>
+</ul>
+<h3>후속 과제</h3>
+<ul>
+  <li>[ ] <code>server.py</code> 모델 선택 기능: <code>models/</code>를 스캔해 UI 드롭다운으로 목소리 전환 (목소리가 2개 이상일 때)</li>
+  <li>[ ] 긴 글을 문장 단위로 나눠 합성 후 연결</li>
+</ul>
+
+<!-- 11 -->
+<h2 id="quiz"><span class="no">11</span>복습 퀴즈</h2>
+<p>펼치기 전에 먼저 스스로 답해 봐.</p>
+<div class="quiz">
+<details><summary>Q1. GPT-SoVITS에서 GPT와 SoVITS는 각각 무엇을 담당할까?</summary>GPT는 텍스트에서 의미 토큰을 만들며 운율·억양·리듬을 담당하고, SoVITS는 토큰과 참조 음색으로 파형을 만들며 음색·음질을 담당해.</details>
+<details><summary>Q2. 제로샷과 파인튜닝의 차이는?</summary>제로샷은 짧은 참조 음성만 힌트로 주고 가중치는 그대로, 파인튜닝은 내 데이터로 가중치를 실제로 학습시켜 음색·말투를 모델에 새겨 넣는 거야.</details>
+<details><summary>Q3. “어떻게”가 “어떠게”로 들린 이유와 해결책은?</summary>ㅎ+ㄱ 격음화([ㅋ])가 학습 데이터에 충분히 없어서 소리가 흐려졌어. 시드·온도로는 안 되고, 해당 발음을 겨냥한 문장을 재녹음해 재학습해서 해결했어.</details>
+<details><summary>Q4. Whisper CER이 낮은데도 발음이 뭉개질 수 있는 이유는?</summary>Whisper가 문맥으로 글자를 자동 교정해서, 소리가 흐려도 올바른 글자로 받아쓰기 때문이야. 발음 품질은 귀로 확인해야 해.</details>
+<details><summary>Q5. 과적합은 어떻게 알아채고 어떻게 막을까?</summary>새 문장에서 발음이 이상하거나 갈라지면 의심해. epoch를 낮추고, 중간 체크포인트를 저장해 비교해서 가장 좋은 지점을 골라.</details>
+<details><summary>Q6. 같은 모델인데 톤이 달라지는 이유는?</summary>GPT가 참조 음성의 토큰을 프롬프트로 이어받기 때문에, 참조 음성의 말투와 감정이 결과에 반영돼. 그래서 참조를 바꾸면 톤이 바뀌어.</details>
+<details><summary>Q7. 재녹음에서 같은 문장을 여러 번 읽었을 때 어떻게 처리했나?</summary>대본과 정렬한 뒤 같은 문장은 마지막 테이크만 남기고 앞의 시도는 버렸어.</details>
+<details><summary>Q8. Colab에서 GPU 한도가 찼을 때 선택지는?</summary>한도가 풀릴 때까지 대기, 유료 플랜, 다른 계정 사용. 한도는 계정별로 계산돼서 이번엔 다른 계정을 썼어.</details>
+</div>
+
+<!-- 12 -->
+<h2 id="glossary"><span class="no">12</span>용어집</h2>
+<table>
+  <tr><th>용어</th><th>뜻</th></tr>
+  <tr><td>TTS</td><td>Text-to-Speech. 글자를 음성으로 바꾸는 기술</td></tr>
+  <tr><td>제로샷</td><td>학습 없이 참조 음성만으로 목소리를 흉내 내는 방식</td></tr>
+  <tr><td>파인튜닝</td><td>사전학습된 모델을 내 데이터로 추가 학습</td></tr>
+  <tr><td>G2P</td><td>글자를 발음(음소)으로 바꾸는 변환</td></tr>
+  <tr><td>음소(phoneme)</td><td>소리의 최소 단위</td></tr>
+  <tr><td>SSL / HuBERT</td><td>라벨 없이 배운 음성 표현. 음성의 내용 특징을 뽑는 데 사용</td></tr>
+  <tr><td>semantic token</td><td>SSL 특징을 양자화한 이산 코드. GPT가 예측하는 대상</td></tr>
+  <tr><td>VITS</td><td>텍스트/토큰에서 파형을 직접 만드는 end-to-end 음성 합성 구조. SoVITS의 뿌리</td></tr>
+  <tr><td>자기회귀</td><td>앞서 만든 출력을 이어서 다음 출력을 하나씩 생성하는 방식</td></tr>
+  <tr><td>epoch</td><td>전체 데이터를 한 바퀴 학습하는 단위</td></tr>
+  <tr><td>과적합</td><td>학습 데이터에만 맞춰져 새 입력에서 성능이 떨어지는 현상</td></tr>
+  <tr><td>CER</td><td>Character Error Rate. 글자 단위 오류율</td></tr>
+  <tr><td>체크포인트</td><td>학습 중간에 저장한 가중치 파일</td></tr>
+  <tr><td>ref(참조 음성)</td><td>추론 때 음색·말투의 기준으로 주는 짧은 음성과 그 전사</td></tr>
+  <tr><td>temperature / top_k</td><td>샘플링 무작위성 / 후보 제한 정도</td></tr>
+  <tr><td>온디바이스</td><td>외부 서버 없이 내 기기에서 직접 실행</td></tr>
+</table>
+
+<p style="color:var(--muted);margin-top:48px">myTTS · 2026-12-17 기준. 레포: github.com/xrpjwk8/myTTS (비공개)</p>
+</main>
+</div>
+</body>
+</html>
