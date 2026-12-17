@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>myTTS · 내 목소리</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e8eaf0;--mute:#8b93a7;--acc:#7c9cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"Apple SD Gothic Neo",sans-serif}
+  main{max-width:720px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:22px;margin:0 0 4px} .sub{color:var(--mute);margin:0 0 24px;font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  textarea{width:100%;min-height:150px;resize:vertical;background:#0f1218;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+  textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+  .row{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+  .ctl{flex:1;min-width:180px} .ctl label{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-bottom:4px}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  .bar{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:12px}
+  .count{color:var(--mute);font-size:12px}
+  button{background:var(--acc);color:#0b1020;border:0;border-radius:10px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait} button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+  audio{width:100%;margin-top:6px}
+  .meta{color:var(--mute);font-size:12px;margin-top:8px} .err{color:#ff8a8a}
+  #hist .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  #hist .item:first-child{border-top:0} #hist .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .notice{font-size:12px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>myTTS</h1>
+  <p class="sub">내 목소리로 읽어 주는 TTS · GPT-SoVITS v2Pro 파인튜닝 (SoVITS e8 + GPT e12)</p>
+
+  <div class="card">
+    <textarea id="text" maxlength="500" placeholder="읽을 문장을 입력하세요. (Cmd/Ctrl + Enter 로 생성)">안녕하세요, 이건 제 목소리로 만든 음성이에요. 어떻게 들리나요?</textarea>
+    <div class="row">
+      <div class="ctl"><label>톤 (참조 음성)</label><select id="ref" style="width:100%;background:#0f1218;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px"></select></div>
+      <div class="ctl"><label>속도 <span id="vs">1.00</span></label><input id="speed" type="range" min="0.6" max="1.4" step="0.05" value="1"></div>
+      <div class="ctl"><label>변화/표현 (temperature) <span id="vt">0.80</span></label><input id="temp" type="range" min="0.3" max="1.3" step="0.05" value="0.8"></div>
+      <div class="ctl"><label>시드 <span>같은 값 = 같은 결과</span></label><input id="seed" type="number" value="42" style="width:100%;background:#0f1218;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 8px"></div>
+    </div>
+    <div class="bar">
+      <span class="count"><span id="n">0</span>/500자</span>
+      <button id="go">생성</button>
+    </div>
+  </div>
+
+  <div class="card" id="out" hidden>
+    <audio id="player" controls></audio>
+    <div class="meta" id="meta"></div>
+    <div style="margin-top:10px"><a id="dl" download="myTTS.wav"><button class="ghost" type="button">WAV 다운로드</button></a></div>
+  </div>
+
+  <div class="card" id="histcard" hidden><div style="color:var(--mute);font-size:12px;margin-bottom:6px">이번 세션 기록</div><div id="hist"></div></div>
+
+  <p class="notice">본인 목소리 전용입니다. 타인의 목소리를 동의 없이 복제하거나, 사칭·기만 목적으로 사용하지 마세요. 생성 음성은 AI 합성임을 밝히고 공유하세요.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const text=$('text'), go=$('go');
+const upd=()=>{$('n').textContent=text.value.length;$('vs').textContent=(+$('speed').value).toFixed(2);$('vt').textContent=(+$('temp').value).toFixed(2)};
+['input'].forEach(e=>{text.addEventListener(e,upd);$('speed').addEventListener(e,upd);$('temp').addEventListener(e,upd)});upd();
+
+fetch('/refs').then(r=>r.json()).then(l=>{$('ref').innerHTML=l.map(x=>`<option value="${x.id}">${x.label}</option>`).join('')});
+
+async function run(){
+  const t=text.value.trim(); if(!t) return;
+  go.disabled=true; go.textContent='생성 중…'; $('meta').className='meta';
+  try{
+    const r=await fetch('/tts',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:t,speed:+$('speed').value,temperature:+$('temp').value,seed:+$('seed').value||0,ref_id:$('ref').value||'default'})});
+    if(!r.ok){throw new Error((await r.json().catch(()=>({}))).detail||r.status)}
+    const blob=await r.blob(), url=URL.createObjectURL(blob);
+    $('out').hidden=false; $('player').src=url; $('player').play(); $('dl').href=url;
+    $('meta').textContent=`음성 ${r.headers.get('X-Audio-Seconds')}초 · 생성 ${r.headers.get('X-Gen-Seconds')}초`;
+    $('histcard').hidden=false;
+    const d=document.createElement('div'); d.className='item';
+    d.innerHTML='<div class="t"></div><button class="ghost" type="button">▶</button>';
+    d.querySelector('.t').textContent=t; d.querySelector('button').onclick=()=>{$('player').src=url;$('dl').href=url;$('player').play()};
+    $('hist').prepend(d);
+  }catch(e){$('out').hidden=false;$('meta').className='meta err';$('meta').textContent='오류: '+e.message}
+  go.disabled=false; go.textContent='생성';
+}
+go.onclick=run;
+text.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')run()});
+</script>
+</body>
+</html>

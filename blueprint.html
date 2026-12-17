@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>myTTS Blueprint — 내 목소리 클론 TTS 설계서</title>
+<style>
+  :root {
+    --bg: #fafaf7; --fg: #1c1c1a; --muted: #6b6b66; --line: #e3e2dc;
+    --card: #ffffff; --accent: #2f5fd0; --accent-bg: #eaf0fd;
+    --warn: #b4540a; --warn-bg: #fdf1e3; --ok: #1f7a4a; --ok-bg: #e6f5ec;
+    --code-bg: #f1f0ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --fg: #ecebe6; --muted: #9b9a93; --line: #2e2e2b;
+      --card: #1d1d1b; --accent: #7ba0ff; --accent-bg: #1c2540;
+      --warn: #f0a15a; --warn-bg: #33261a; --ok: #6fd09b; --ok-bg: #17291f;
+      --code-bg: #242422;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.75 -apple-system, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+  }
+  .layout { display: grid; grid-template-columns: 250px 1fr; max-width: 1180px; margin: 0 auto; }
+  nav {
+    position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+    padding: 28px 18px; border-right: 1px solid var(--line);
+  }
+  nav .brand { font-weight: 700; font-size: 17px; margin-bottom: 18px; }
+  nav a {
+    display: block; padding: 5px 10px; margin: 1px 0; border-radius: 6px;
+    color: var(--muted); text-decoration: none; font-size: 14px;
+  }
+  nav a:hover { background: var(--accent-bg); color: var(--accent); }
+  nav .grp { font-size: 11px; letter-spacing: .08em; color: var(--muted); margin: 16px 10px 4px; text-transform: uppercase; }
+  main { padding: 40px 44px 120px; min-width: 0; }
+  h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 64px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 32px 0 8px; }
+  p { margin: 10px 0; }
+  .lead { color: var(--muted); font-size: 17px; }
+  code {
+    background: var(--code-bg); padding: 1px 6px; border-radius: 4px;
+    font: 13.5px ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  pre {
+    background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 13px/1.6 ui-monospace, "SF Mono", Menlo, monospace; border: 1px solid var(--line);
+  }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; }
+  .box { border-radius: 8px; padding: 12px 16px; margin: 16px 0; border: 1px solid var(--line); background: var(--card); }
+  .box.note { background: var(--accent-bg); border-color: transparent; }
+  .box.warn { background: var(--warn-bg); border-color: transparent; }
+  .box.ok { background: var(--ok-bg); border-color: transparent; }
+  .box b.t { display: block; margin-bottom: 2px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 18px 0; }
+  .flow .step {
+    flex: 1 1 130px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font-size: 13.5px; position: relative;
+  }
+  .flow .step b { display: block; color: var(--accent); font-size: 12px; margin-bottom: 2px; }
+  .flow .arrow { align-self: center; color: var(--muted); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); margin-right: 4px; }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  .tag.ok { background: var(--ok-bg); color: var(--ok); }
+  ul, ol { padding-left: 22px; }
+  li { margin: 3px 0; }
+  details { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 10px 0; background: var(--card); }
+  summary { cursor: pointer; font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cols > div { border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; background: var(--card); }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 18px 80px; }
+    .cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav>
+  <div class="brand">🎙 myTTS Blueprint</div>
+  <a href="#overview">0. 한눈에 보기</a>
+  <div class="grp">이론</div>
+  <a href="#how">1. 음성 클론이 되는 원리</a>
+  <a href="#models">2. 모델 선택</a>
+  <a href="#xtts">3. XTTS-v2 내부 구조</a>
+  <a href="#sovits">4. GPT-SoVITS 내부 구조</a>
+  <div class="grp">데이터</div>
+  <a href="#record">5. 녹음</a>
+  <a href="#preprocess">6. 전처리</a>
+  <a href="#dataset">7. 학습 데이터셋 만들기</a>
+  <div class="grp">학습·추론</div>
+  <a href="#zeroshot">8. 제로샷 vs 파인튜닝</a>
+  <a href="#finetune-xtts">9. XTTS 파인튜닝</a>
+  <a href="#finetune-sovits">10. GPT-SoVITS 파인튜닝</a>
+  <a href="#infer">11. 추론 최적화</a>
+  <a href="#eval">12. 품질 평가</a>
+  <div class="grp">제품화</div>
+  <a href="#arch">13. 서비스 아키텍처</a>
+  <a href="#structure">14. 폴더 구조</a>
+  <a href="#roadmap">15. 단계별 로드맵</a>
+  <a href="#trouble">16. 문제 해결</a>
+  <a href="#ethics">17. 윤리·라이선스</a>
+  <a href="#glossary">18. 용어집</a>
+  <a href="#refs">19. 참고 자료</a>
+</nav>
+
+<main>
+
+<h1>myTTS Blueprint</h1>
+<p class="lead">내 목소리를 복제하는 미니 ElevenLabs를 만들기 위한 설계서이자 학습 노트. 모델 원리, 전처리, 파인튜닝, 서버 설계, 평가, 윤리까지 순서대로 정리했다.</p>
+
+<h2 id="overview">0. 한눈에 보기</h2>
+<div class="flow">
+  <div class="step"><b>1 녹음</b>조용한 곳에서 본인 목소리</div><div class="arrow">→</div>
+  <div class="step"><b>2 전처리</b>변환·잡음 제거·무음 컷</div><div class="arrow">→</div>
+  <div class="step"><b>3 보이스 등록</b>참조 음성 저장 (제로샷) 또는 학습 (파인튜닝)</div><div class="arrow">→</div>
+  <div class="step"><b>4 합성</b>텍스트 → 음성</div><div class="arrow">→</div>
+  <div class="step"><b>5 서비스</b>API + 웹 UI</div>
+</div>
+
+<table>
+  <tr><th>항목</th><th>결정</th><th>이유</th></tr>
+  <tr><td>1차 모델</td><td><b>XTTS-v2</b></td><td>설치 쉬움, 6초 샘플로 제로샷, 한국어 지원, 파인튜닝 레시피 공식 제공</td></tr>
+  <tr><td>2차 모델(품질 업)</td><td><b>GPT-SoVITS</b></td><td>1분 내외 데이터 파인튜닝으로 한국어 품질과 화자 유사도가 높다는 평가가 많음</td></tr>
+  <tr><td>환경</td><td>Python 3.11 (uv venv)</td><td>TTS 라이브러리가 3.14를 지원하지 않음</td></tr>
+  <tr><td>백엔드</td><td>FastAPI</td><td>비동기, 자동 문서(Swagger), 파일 업로드 간단</td></tr>
+  <tr><td>UI</td><td>처음엔 Gradio, 나중에 직접 만든 HTML</td><td>Gradio는 몇 줄이면 녹음·재생 UI가 생김</td></tr>
+  <tr><td>학습 장소</td><td>추론은 로컬 Mac, 파인튜닝은 Colab/클라우드 GPU</td><td>Apple Silicon에서 학습은 느리고 불안정</td></tr>
+</table>
+
+<div class="box note"><b class="t">공부 순서 추천</b>
+1→2장으로 큰 그림을 잡고, 5~7장(데이터)을 먼저 실습한 뒤, 8장에서 제로샷으로 결과를 들어본다. 품질이 아쉬우면 9~10장 파인튜닝으로 넘어간다. 3·4장 내부 구조는 궁금할 때 읽어도 된다.</div>
+
+
+<h2 id="how">1. 음성 클론이 되는 원리</h2>
+<p>TTS(Text-to-Speech)는 텍스트를 음성 파형으로 바꾸는 모델이다. "내 목소리"로 말하게 하려면 모델이 <b>무엇을 말할지(내용)</b>와 <b>누구 목소리인지(화자 특성)</b>를 따로 다룰 수 있어야 한다.</p>
+
+<h3>현대 TTS의 공통 구조</h3>
+<div class="flow">
+  <div class="step"><b>텍스트 처리</b>정규화, 토큰화, (G2P: 글자→발음)</div><div class="arrow">→</div>
+  <div class="step"><b>음향 모델</b>텍스트를 음성의 중간 표현(멜 스펙트로그램 또는 오디오 토큰)으로 변환</div><div class="arrow">→</div>
+  <div class="step"><b>보코더/디코더</b>중간 표현을 실제 파형(wav)으로 변환</div>
+</div>
+<ul>
+  <li><b>멜 스펙트로그램</b>: 시간별 주파수 세기를 사람의 청각에 맞춘 스케일로 나타낸 2D 이미지 같은 표현.</li>
+  <li><b>오디오 토큰</b>: 최근 모델은 음성을 신경망 코덱으로 이산 토큰 시퀀스로 바꿔 LLM처럼 다음 토큰을 예측하게 만든다.</li>
+  <li><b>보코더</b>: 멜/토큰 → 파형. HiFi-GAN 계열이 대표적.</li>
+</ul>
+
+<h3>화자 클론의 두 방식</h3>
+<div class="cols">
+  <div>
+    <h3>제로샷 (Zero-shot)</h3>
+    <p>참조 음성 몇 초를 <b>화자 임베딩/조건 벡터</b>로 인코딩해 추론 때 모델에 같이 넣는다. 학습 없이 즉시 동작.</p>
+    <p><span class="tag ok">장점</span> 즉시, 데이터 적게</p>
+    <p><span class="tag warn">단점</span> 억양·말버릇 재현이 약하고 결과가 들쭉날쭉할 수 있음</p>
+  </div>
+  <div>
+    <h3>파인튜닝 (Few-shot)</h3>
+    <p>내 음성 데이터로 모델 가중치를 조금 업데이트해서 내 목소리에 특화시킨다.</p>
+    <p><span class="tag ok">장점</span> 유사도·안정성↑</p>
+    <p><span class="tag warn">단점</span> 데이터 준비, GPU, 시간 필요. 과적합 위험</p>
+  </div>
+</div>
+
+<div class="box note"><b class="t">핵심 직관</b>
+사전학습 모델은 수천 명의 음성을 이미 학습해서 "사람 말소리" 자체를 잘 안다. 우리는 그 위에 "이 사람 목소리"라는 정보만 얹으면 된다. 그래서 데이터가 몇 초~몇 분으로도 충분하다.</div>
+
+
+<h2 id="models">2. 모델 선택</h2>
+<table>
+  <tr><th>모델</th><th>방식</th><th>한국어</th><th>필요 샘플</th><th>Mac 추론</th><th>비고</th></tr>
+  <tr><td><b>XTTS-v2</b> (Coqui)</td><td>GPT형 자기회귀 + HiFi-GAN</td><td>지원</td><td>제로샷 약 6초↑</td><td>가능(CPU 위주, MPS 일부 폴백)</td><td>라이선스 CPML(비상업). Coqui사는 서비스를 종료했고 idiap의 <code>coqui-tts</code> 포크가 유지 중</td></tr>
+  <tr><td><b>GPT-SoVITS</b></td><td>GPT(의미 토큰) + SoVITS(파형)</td><td>지원(v2 이후)</td><td>제로샷 3~10초, 파인튜닝 1분↑</td><td>가능</td><td>WebUI에 전처리~학습 파이프라인이 포함됨. 한국어 품질 평가가 좋은 편</td></tr>
+  <tr><td>F5-TTS</td><td>Flow matching, 비자기회귀</td><td>공식 학습 언어에 한국어가 없을 수 있어 확인 필요</td><td>제로샷</td><td>MLX 포팅 있음</td><td>품질 좋음. 한국어는 커뮤니티 파인튜닝 모델 여부 확인</td></tr>
+  <tr><td>CosyVoice 2</td><td>LLM + flow matching</td><td>지원</td><td>제로샷</td><td>무거움</td><td>다국어, 스트리밍 가능</td></tr>
+  <tr><td>Fish-Speech / OpenAudio</td><td>LLM형</td><td>지원</td><td>제로샷</td><td>무거움</td><td>라이선스를 반드시 확인</td></tr>
+  <tr><td>OpenVoice</td><td>톤 컬러 변환</td><td>제한적</td><td>제로샷</td><td>가능</td><td>다른 TTS 위에 음색만 바꾸는 구조</td></tr>
+</table>
+<div class="box warn"><b class="t">확인 필요</b>
+모델 지원 언어, 라이선스, 버전별 한국어 품질은 자주 바뀐다. 실제로 채택하기 전에 각 저장소 README와 라이선스를 직접 확인하고, 같은 문장으로 비교 청취(A/B)해 보는 것이 가장 정확하다.</div>
+
+<h3>왜 XTTS-v2부터인가</h3>
+<ol>
+  <li><code>pip install</code> 후 코드 몇 줄로 합성까지 간다. 파이프라인 이해에 집중할 수 있다.</li>
+  <li>제로샷으로 "클론이 된다"는 감을 바로 얻는다.</li>
+  <li>공식 파인튜닝 레시피가 있어 학습 과정을 직접 겪어볼 수 있다.</li>
+</ol>
+<h3>그다음 GPT-SoVITS</h3>
+<p>XTTS 결과가 마음에 안 들면(발음, 억양, 유사도) GPT-SoVITS로 넘어간다. 이 모델의 WebUI는 보컬 분리, 슬라이싱, ASR, 학습까지 한곳에 있어서 데이터 파이프라인을 공부하기에도 좋다.</p>
+
+
+<h2 id="xtts">3. XTTS-v2 내부 구조</h2>
+<div class="flow">
+  <div class="step"><b>텍스트</b>BPE 토큰 + 언어 태그</div><div class="arrow">→</div>
+  <div class="step"><b>GPT 디코더</b>화자 조건 + 텍스트 토큰을 보고 오디오 토큰을 하나씩 예측</div><div class="arrow">→</div>
+  <div class="step"><b>HiFi-GAN 디코더</b>오디오 토큰(의 잠재 표현)을 24kHz 파형으로 복원</div>
+</div>
+<ul>
+  <li><b>DVAE(VQ-VAE) 오디오 토크나이저</b>: 멜 스펙트로그램을 이산 토큰으로 압축. 학습 때 정답 토큰을 만드는 데 쓰인다.</li>
+  <li><b>화자 조건(Conditioning)</b>: 참조 음성에서 뽑은 멜을 어텐션 기반 모듈로 고정 길이 벡터들로 요약해 GPT 입력 앞부분에 붙인다. 제로샷 클론의 핵심.</li>
+  <li><b>자기회귀 생성</b>: LLM처럼 다음 토큰을 순서대로 예측한다. 그래서 길이가 길수록 느리고, 가끔 반복·끊김·환각(없는 소리)이 생길 수 있다. 문장 단위로 자르는 이유.</li>
+  <li><b>출력</b>: 24kHz 모노.</li>
+</ul>
+<div class="box note"><b class="t">샘플링 파라미터</b>
+<code>temperature</code>(낮을수록 안정·단조, 높을수록 다양·불안정), <code>top_k</code>, <code>top_p</code>, <code>repetition_penalty</code>, <code>length_penalty</code>, <code>speed</code>. 결과가 이상하면 temperature를 0.5~0.75 정도로 낮추고 repetition_penalty를 올려 보는 것이 첫 시도.</div>
+<details><summary>내부 구조는 공식 코드로 확인하기</summary>
+<p><code>TTS/tts/layers/xtts/</code> 아래의 <code>gpt.py</code>, <code>hifigan_decoder.py</code>, <code>dvae.py</code>, <code>perceiver_encoder.py</code>와 <code>TTS/tts/models/xtts.py</code>를 읽어 보면 위 구성이 그대로 나온다. 설치한 venv의 <code>site-packages/TTS</code> 안에 있다.</p>
+</details>
+
+
+<h2 id="sovits">4. GPT-SoVITS 내부 구조</h2>
+<p>두 개의 모델이 이어진 2단계 구조다. 이름이 비슷하지만 역할이 다르다.</p>
+<div class="flow">
+  <div class="step"><b>입력</b>텍스트 + 참조 음성 + 참조 텍스트</div><div class="arrow">→</div>
+  <div class="step"><b>① GPT 모델</b>텍스트(음소)와 참조의 의미 토큰을 조건으로 <b>의미(semantic) 토큰</b>을 자기회귀 생성. 말투·운율을 결정</div><div class="arrow">→</div>
+  <div class="step"><b>② SoVITS 모델</b>VITS 기반. 의미 토큰 + 참조 음성의 음색으로 <b>파형</b> 생성</div>
+</div>
+<ul>
+  <li><b>CNHuBERT</b>: 음성에서 의미 특징을 뽑는 자기지도 모델. 학습 데이터의 의미 토큰 정답을 만들 때 사용.</li>
+  <li><b>BERT 텍스트 특징</b>: 문맥 정보를 줘서 운율을 개선(주로 중국어에 효과적이고 언어별 사용 여부가 다름).</li>
+  <li>그래서 <b>학습도 2번</b>: SoVITS 학습, GPT 학습을 각각 진행한다.</li>
+  <li>추론 때 <b>참조 음성(3~10초)과 그 텍스트</b>가 필요하다. 참조 선택이 결과 품질에 크게 영향을 준다.</li>
+</ul>
+
+
+<h2 id="record">5. 녹음</h2>
+<h3>장비와 환경</h3>
+<ul>
+  <li>마이크: 아이폰 보이스메모도 충분. 가능하면 외장 마이크(USB 콘덴서/다이내믹)가 더 좋다.</li>
+  <li>공간: 옷장 안, 이불 속, 카펫과 커튼이 있는 방. 욕실·빈 방처럼 <b>울리는 곳은 피한다</b>.</li>
+  <li>소음: 에어컨, 냉장고, 컴퓨터 팬을 끈다. 창문 닫기.</li>
+  <li>거리/각도: 입에서 15~20cm, 입 정면에서 살짝 비껴서(숨소리·파열음 방지).</li>
+  <li>포맷: 가능한 무손실(WAV/ALAC) 또는 고음질 설정. 이미 MP3로 많이 압축된 파일은 피한다.</li>
+</ul>
+<h3>무엇을 읽을까</h3>
+<ul>
+  <li>평소 말하듯 자연스럽게. 낭독 톤이 과하면 합성도 그렇게 나온다.</li>
+  <li>문장 길이를 섞는다(짧은 것, 긴 것, 질문, 감탄).</li>
+  <li>숫자, 영어 단어, 고유명사를 일부 포함해야 모델이 그런 단어를 읽을 때 안정적이다(파인튜닝 시).</li>
+  <li>한 번에 길게 녹음하되 중간에 실수하면 그 문장만 다시 읽는다.</li>
+</ul>
+<h3>목표 분량</h3>
+<table>
+  <tr><th>목적</th><th>권장 분량</th></tr>
+  <tr><td>XTTS 제로샷 참조</td><td>깨끗한 10~30초 (여러 개 준비해 비교)</td></tr>
+  <tr><td>GPT-SoVITS 제로샷 참조</td><td>3~10초, 감정이 중립적이고 끊김 없는 한 문장</td></tr>
+  <tr><td>파인튜닝 최소</td><td>1~5분 (품질 좋은 데이터)</td></tr>
+  <tr><td>파인튜닝 권장</td><td>10~30분 (다양한 문장·억양)</td></tr>
+</table>
+<div class="box warn"><b class="t">품질 &gt; 양</b>
+잡음이 섞인 1시간보다 깨끗한 5분이 낫다. 클론은 참조의 잡음·울림·압축 흔적도 같이 복제한다.</div>
+
+
+<h2 id="preprocess">6. 전처리</h2>
+<div class="flow">
+  <div class="step"><b>① 포맷 통일</b>모노, 24kHz(또는 모델 요구 샘플레이트), 16bit WAV</div><div class="arrow">→</div>
+  <div class="step"><b>② 잡음 제거</b>배경 소음, 험(hum)</div><div class="arrow">→</div>
+  <div class="step"><b>③ 무음/VAD</b>앞뒤 무음 컷, 긴 침묵 분할</div><div class="arrow">→</div>
+  <div class="step"><b>④ 볼륨 정규화</b>LUFS 맞추기, 클리핑 방지</div><div class="arrow">→</div>
+  <div class="step"><b>⑤ 슬라이싱</b>3~12초 조각으로 분할</div><div class="arrow">→</div>
+  <div class="step"><b>⑥ 전사(ASR)</b>Whisper로 텍스트 추출 + 사람이 교정</div>
+</div>
+
+<h3>① 포맷 통일</h3>
+<p>모델이 기대하는 샘플레이트로 맞춘다(XTTS는 24kHz 출력, 참조는 내부에서 리샘플). 스테레오는 모노로 합친다. 프로젝트의 <code>prep.sh</code>가 이걸 한다.</p>
+<pre><code>ffmpeg -i input.m4a -ac 1 -ar 24000 -sample_fmt s16 out.wav</code></pre>
+
+<h3>② 잡음 제거</h3>
+<table>
+  <tr><th>도구</th><th>특징</th></tr>
+  <tr><td><code>noisereduce</code></td><td>스펙트럼 게이팅. 가볍고 정적인 소음(팬, 에어컨)에 적합</td></tr>
+  <tr><td>DeepFilterNet</td><td>딥러닝 기반 음성 향상. 실사용 품질 좋음</td></tr>
+  <tr><td>Demucs / UVR5</td><td>음악·배경 소리 분리(보컬 추출). 영상에서 음성을 뽑을 때</td></tr>
+</table>
+<div class="box warn"><b class="t">과한 제거 주의</b>
+잡음 제거를 세게 걸면 음색이 "물먹은 듯" 변하고 모델이 그 인공음을 학습한다. <b>깨끗하게 녹음해서 제거를 약하게 쓰는 것</b>이 최선이다.</div>
+
+<h3>③ 무음 제거 / VAD</h3>
+<p>VAD(Voice Activity Detection)는 말하는 구간만 찾는 기술. <code>silero-vad</code>가 가볍고 정확하다. 앞뒤 무음은 0.1~0.3초만 남기고 자른다. 무음이 너무 길면 모델이 "침묵 길이"까지 학습한다.</p>
+
+<h3>④ 볼륨 정규화</h3>
+<ul>
+  <li>피크 정규화보다 <b>라우드니스(LUFS) 정규화</b>가 청감상 균일하다. 음성은 -20 LUFS 안팎이 무난.</li>
+  <li>클리핑(파형이 천장에 닿아 잘린 것)은 복구가 안 된다. 녹음 때 입력 게인을 낮춰서 방지.</li>
+</ul>
+
+<h3>⑤ 슬라이싱</h3>
+<p>파인튜닝 데이터는 보통 <b>3~12초</b> 단위가 좋다. 너무 짧으면 문맥이 없고, 너무 길면 메모리와 정렬 문제가 생긴다. 문장 경계(쉬는 지점)에서 자른다. GPT-SoVITS WebUI에는 슬라이서가 내장돼 있다.</p>
+
+<h3>⑥ 전사(ASR) + 교정</h3>
+<ul>
+  <li>Whisper(<code>faster-whisper</code> 등)로 자동 전사 후 <b>반드시 눈과 귀로 교정</b>한다. 전사가 틀리면 "소리-글자" 매핑이 틀린 채 학습된다.</li>
+  <li>한국어 텍스트 정규화: 숫자("3개" → "세 개"), 영어("AI" → "에이아이"), 특수문자·이모지 제거, 불필요한 괄호 정리.</li>
+  <li>일관성: 같은 단어는 같은 표기로.</li>
+</ul>
+
+<h3>품질 체크리스트</h3>
+<ul>
+  <li>☐ 클리핑 없음(파형이 천장에 닿지 않음)</li>
+  <li>☐ 배경 소음이 들리지 않음(헤드폰으로 확인)</li>
+  <li>☐ 울림(리버브)이 약함</li>
+  <li>☐ 한 파일에 한 화자만</li>
+  <li>☐ 전사 텍스트와 소리가 일치</li>
+  <li>☐ 조각 길이 3~12초, 앞뒤 무음 짧음</li>
+</ul>
+
+<h3>예: 전처리 스크립트 뼈대</h3>
+<pre><code>import numpy as np, soundfile as sf, librosa, noisereduce as nr
+
+y, sr = librosa.load("raw.wav", sr=24000, mono=True)
+y = nr.reduce_noise(y=y, sr=sr, prop_decrease=0.6)   # 약하게
+y, _ = librosa.effects.trim(y, top_db=35)            # 앞뒤 무음
+y = y / (np.max(np.abs(y)) + 1e-9) * 0.95            # 간단 피크 정규화
+sf.write("clean.wav", y, sr)</code></pre>
+
+
+<h2 id="dataset">7. 학습 데이터셋 만들기</h2>
+<h3>XTTS 파인튜닝용 (LJSpeech 유사 포맷)</h3>
+<pre><code>dataset/
+├── metadata_train.csv
+├── metadata_eval.csv
+└── wavs/
+    ├── 0001.wav
+    ├── 0002.wav
+    └── ...
+
+# metadata_train.csv  (구분자 |)
+audio_file|text|speaker_name
+wavs/0001.wav|안녕하세요, 오늘 날씨가 좋네요.|me
+wavs/0002.wav|내일 오후 세 시에 회의가 있어요.|me</code></pre>
+<ul>
+  <li>학습/검증 분리: 약 90/10. 검증 세트는 학습에 쓰지 않는 문장.</li>
+  <li>참조 포맷은 레시피 버전마다 다를 수 있으니 <code>recipes/</code> 안의 최신 예제를 따라간다.</li>
+</ul>
+
+<h3>GPT-SoVITS용 (.list 파일)</h3>
+<pre><code># 한 줄 = 음성경로|화자명|언어코드|텍스트
+/path/slices/0001.wav|me|KO|안녕하세요, 오늘 날씨가 좋네요.</code></pre>
+<p>WebUI의 "1. 데이터셋 준비" 탭이 슬라이싱 → ASR → 교정 → 이 목록 생성까지 도와준다. 이후 "1-GPT-SoVITS-TTS → 데이터 포맷팅(특징 추출)"을 거쳐 학습한다.</p>
+
+<div class="box note"><b class="t">데이터 다양성</b>
+같은 톤으로만 녹음하면 모델도 그 톤으로만 말한다. 평서·의문·감탄, 빠른 말·느린 말, 짧은 말·긴 말을 섞는다. 단, 한 번도 낸 적 없는 감정(울음, 비명)은 재현되지 않는다.</div>
+
+
+<h2 id="zeroshot">8. 제로샷 vs 파인튜닝</h2>
+<table>
+  <tr><th></th><th>제로샷</th><th>파인튜닝</th></tr>
+  <tr><td>준비</td><td>참조 wav 1개</td><td>수 분~수십 분 + 전사 + 학습</td></tr>
+  <tr><td>시간</td><td>즉시</td><td>수십 분~수 시간</td></tr>
+  <tr><td>하드웨어</td><td>Mac OK</td><td>GPU 권장(Colab T4 가능)</td></tr>
+  <tr><td>유사도</td><td>보통~좋음</td><td>높음</td></tr>
+  <tr><td>안정성</td><td>가끔 이상한 결과</td><td>더 일관됨</td></tr>
+  <tr><td>다중 보이스</td><td>참조만 바꾸면 끝</td><td>보이스마다 모델/어댑터 필요</td></tr>
+</table>
+<div class="box ok"><b class="t">미니 ElevenLabs 관점</b>
+ElevenLabs의 "Instant Voice Cloning"은 제로샷, "Professional Voice Cloning"은 파인튜닝에 해당한다. 서비스 구조도 <b>1단계 제로샷으로 완성 → 선택 기능으로 파인튜닝</b>으로 가는 것이 자연스럽다.</div>
+
+<h3>어떤 때 파인튜닝을 하나</h3>
+<ul>
+  <li>제로샷 결과의 억양·말투가 나와 다르다.</li>
+  <li>특정 단어(전문용어, 영어 혼용)가 자꾸 틀린다.</li>
+  <li>길게 읽을 때 음색이 흔들린다.</li>
+</ul>
+
+
+<h2 id="finetune-xtts">9. XTTS-v2 파인튜닝</h2>
+<h3>개념</h3>
+<ul>
+  <li>사전학습된 XTTS-v2의 <b>GPT 부분을 내 데이터로 계속 학습</b>한다(공식 레시피 기준). HiFi-GAN 디코더와 DVAE는 보통 고정.</li>
+  <li>작은 학습률(예: 5e-6 수준)로 몇 에폭만 돌린다. 크게 돌리면 원래 모델의 지식이 망가진다(<b>파국적 망각</b>).</li>
+</ul>
+<h3>절차</h3>
+<ol>
+  <li>7장 형식으로 데이터셋 준비(최소 수 분, 권장 10분 이상).</li>
+  <li>Coqui 레시피 <code>recipes/ljspeech/xtts_v2/train_gpt_xtts.py</code>를 복사해 경로·언어(<code>ko</code>)·배치 크기를 수정. 사전학습 체크포인트와 DVAE 파일은 스크립트가 자동 내려받는다.</li>
+  <li>Colab(GPU)에서 실행. 배치 크기는 VRAM에 맞춰 조정(OOM이면 줄이기, grad accumulation으로 보충).</li>
+  <li>평가 문장으로 에폭마다 샘플을 뽑아 들어본다. <b>손실값이 낮다고 항상 좋은 건 아니다</b>. 귀로 확인.</li>
+  <li>가장 좋은 체크포인트를 골라 <code>model.pth</code>, <code>config.json</code>, <code>vocab.json</code>을 로컬로 가져온다.</li>
+  <li>추론은 파인튜닝된 체크포인트를 로드하고 <code>speaker_wav</code>로 학습 데이터 중 깨끗한 몇 개를 쓴다.</li>
+</ol>
+<h3>과적합 신호</h3>
+<ul>
+  <li>학습 문장은 완벽한데 새 문장은 이상함</li>
+  <li>검증 손실이 오르기 시작</li>
+  <li>음질이 오히려 거칠어짐 → 이전 체크포인트로 롤백</li>
+</ul>
+
+
+<h2 id="finetune-sovits">10. GPT-SoVITS 파인튜닝</h2>
+<p>WebUI(<code>webui.py</code>) 기준 순서다. 버전마다 탭 이름이 조금 다를 수 있다.</p>
+<ol>
+  <li><b>0. 전처리</b>: (선택) UVR5로 배경 제거 → 슬라이서로 분할 → ASR(한국어는 Faster-Whisper 계열) → 전사 교정.</li>
+  <li><b>1A. 학습 세트 포맷팅</b>: 텍스트 음소화(+BERT), CNHuBERT 특징, 의미 토큰 추출.</li>
+  <li><b>1B. 파인튜닝</b>: ① SoVITS 학습 → ② GPT 학습. 에폭, 배치 크기, 저장 간격 설정. 데이터가 적으면 에폭을 많이 늘리지 않는다.</li>
+  <li><b>1C. 추론</b>: 학습된 두 가중치를 선택, 참조 음성+참조 텍스트 지정 후 합성.</li>
+</ol>
+<h3>팁</h3>
+<ul>
+  <li>데이터가 1~5분이면 SoVITS 8~12 에폭, GPT 10~15 에폭 근처에서 시작해 샘플을 들으며 조정(권장 숫자는 버전별로 문서 참고).</li>
+  <li>참조 음성은 <b>학습 데이터에서 가장 안정적이고 중립적인 한 문장</b>을 고른다. 감정이 센 문장은 피한다.</li>
+  <li>Mac에서는 학습이 느리다. Colab 노트북 또는 GPU 클라우드에서 학습하고 가중치(<code>.pth</code>, <code>.ckpt</code>)만 로컬로 가져온다.</li>
+</ul>
+
+
+<h2 id="infer">11. 추론 최적화</h2>
+<ul>
+  <li><b>문장 분할</b>: 마침표/물음표/줄바꿈 기준으로 쪼개서 합성 후 이어 붙인다. 문장 사이에 0.2~0.4초 무음.</li>
+  <li><b>조건 벡터 캐싱</b>: 참조 음성의 화자 조건은 한 번만 계산해 저장하면 매 요청마다 인코딩 시간을 아낄 수 있다(XTTS는 <code>get_conditioning_latents</code> 제공).</li>
+  <li><b>스트리밍</b>: XTTS는 <code>inference_stream</code>으로 생성되는 대로 청크를 내보낼 수 있다. 첫 소리까지 지연을 줄인다.</li>
+  <li><b>디바이스</b>: Mac은 CPU 또는 MPS(폴백 활성화). MLX 포팅이 있다면 시도. 속도는 RTF(Real-Time Factor)로 측정: 합성 시간 / 음성 길이. 1 미만이면 실시간보다 빠름.</li>
+  <li><b>재현성</b>: 시드를 고정하면 같은 입력에서 같은 결과를 얻기 쉽다. 마음에 드는 결과는 파일로 저장·캐시.</li>
+  <li><b>후처리</b>: 필요하면 가벼운 노이즈 게이트나 라우드니스 정규화를 출력에 적용.</li>
+</ul>
+
+
+<h2 id="eval">12. 품질 평가</h2>
+<p>"좋은지"를 감으로만 판단하지 말고 3가지 축으로 측정한다.</p>
+<table>
+  <tr><th>축</th><th>방법</th><th>도구</th></tr>
+  <tr><td>명료도</td><td>합성음을 Whisper로 다시 전사해서 원문과 비교 → <b>CER</b>(문자 오류율)</td><td><code>faster-whisper</code> + <code>jiwer</code></td></tr>
+  <tr><td>화자 유사도</td><td>참조 음성과 합성음의 <b>화자 임베딩 코사인 유사도</b></td><td><code>speechbrain</code> ECAPA-TDNN, <code>resemblyzer</code></td></tr>
+  <tr><td>자연스러움</td><td>사람이 1~5점으로 평가(<b>MOS</b>). 블라인드 A/B 비교</td><td>직접 청취, 지인에게 부탁</td></tr>
+  <tr><td>속도</td><td>RTF, 첫 소리까지 지연</td><td>시간 측정</td></tr>
+</table>
+<h3>고정 평가 세트</h3>
+<p>10~20개 문장을 정해 두고 모델/설정을 바꿀 때마다 같은 문장으로 비교한다. 포함 항목: 짧은 문장, 긴 문장, 질문, 숫자, 영어 혼용, 어려운 발음.</p>
+<pre><code># CER 예시
+import jiwer
+cer = jiwer.cer(reference_text, whisper_transcript)</code></pre>
+
+
+<h2 id="arch">13. 서비스 아키텍처</h2>
+<div class="flow">
+  <div class="step"><b>웹 UI</b>녹음/업로드, 텍스트 입력, 재생</div><div class="arrow">⇄</div>
+  <div class="step"><b>FastAPI</b>인증, 검증, 요청 처리</div><div class="arrow">⇄</div>
+  <div class="step"><b>작업 큐</b>무거운 합성을 순서대로 처리</div><div class="arrow">⇄</div>
+  <div class="step"><b>TTS 워커</b>모델 상주(메모리에 로드)</div><div class="arrow">⇄</div>
+  <div class="step"><b>스토리지</b>보이스, 결과 wav, 메타데이터</div>
+</div>
+<h3>API 초안</h3>
+<table>
+  <tr><th>메서드</th><th>경로</th><th>설명</th></tr>
+  <tr><td>POST</td><td><code>/voices</code></td><td>참조 음성 업로드 + 동의 확인 → <code>voice_id</code> 발급(전처리 자동 실행)</td></tr>
+  <tr><td>GET</td><td><code>/voices</code></td><td>내 보이스 목록</td></tr>
+  <tr><td>DELETE</td><td><code>/voices/{id}</code></td><td>보이스와 관련 파일 삭제</td></tr>
+  <tr><td>POST</td><td><code>/tts</code></td><td><code>{voice_id, text, lang, speed}</code> → wav (또는 job id)</td></tr>
+  <tr><td>GET</td><td><code>/tts/{job_id}</code></td><td>비동기 작업 상태/결과 조회</td></tr>
+  <tr><td>POST</td><td><code>/voices/{id}/finetune</code></td><td>(후속) 파인튜닝 작업 시작</td></tr>
+</table>
+<h3>설계 포인트</h3>
+<ul>
+  <li><b>모델은 서버 시작 시 1번만 로드</b>한다. 요청마다 로드하면 수십 초가 걸린다.</li>
+  <li>모델 추론은 CPU/GPU 점유가 크므로 <b>동시 요청을 1~2개로 제한</b>하고 큐로 처리.</li>
+  <li>입력 텍스트 길이 제한, 업로드 파일 크기/형식 검증.</li>
+  <li>같은 (voice_id, text, 설정) 조합은 해시로 캐시.</li>
+  <li>보이스 메타데이터: 소유자, 생성일, 동의 기록, 모델 종류, 참조 파일 경로.</li>
+</ul>
+<pre><code># FastAPI 뼈대
+from fastapi import FastAPI, UploadFile, HTTPException
+from fastapi.responses import FileResponse
+app = FastAPI()
+
+@app.on_event("startup")
+def load_model():
+    ...  # TTS 모델 1회 로드
+
+@app.post("/tts")
+def tts(req: TTSRequest):
+    ref = voice_store.get_ref(req.voice_id) or raise_404()
+    wav_path = synthesize(req.text, ref, req.lang)
+    return FileResponse(wav_path, media_type="audio/wav")</code></pre>
+
+
+<h2 id="structure">14. 폴더 구조 (제안)</h2>
+<pre><code>myTTS/
+├── blueprint.html          # 이 문서
+├── synth.py                # 1단계 CLI (이미 있음)
+├── prep.sh                 # 간단 전처리 (이미 있음)
+├── .venv/                  # Python 3.11
+├── src/
+│   ├── engine/             # 모델 래퍼: xtts.py, sovits.py (같은 인터페이스)
+│   ├── audio/              # 전처리: denoise.py, vad.py, slice.py, loudnorm.py
+│   ├── voices/             # 보이스 저장소/메타데이터 관리
+│   ├── api/                # FastAPI 라우터
+│   └── eval/               # CER, 화자 유사도, 벤치마크
+├── ui/                     # Gradio 또는 정적 HTML
+├── data/
+│   ├── raw/                # 원본 녹음 (gitignore)
+│   ├── clean/              # 전처리 결과
+│   └── dataset/            # 학습용 wavs + metadata
+├── voices/                 # 보이스별 참조/체크포인트 (gitignore)
+├── outputs/                # 합성 결과 (gitignore)
+└── tests/</code></pre>
+<div class="box note"><b class="t">엔진 추상화</b>
+<code>Engine.synthesize(text, voice, lang) → wav</code> 하나의 인터페이스로 XTTS와 GPT-SoVITS를 감싸 두면 서버 코드는 바뀌지 않고 모델만 교체·비교할 수 있다.</div>
+<div class="box warn"><b class="t">.gitignore</b>
+개인 음성 데이터(<code>data/raw</code>, <code>voices/</code>, <code>outputs/</code>)와 모델 가중치는 저장소에 올리지 않는다. 음성은 생체정보에 가까운 개인정보다.</div>
+
+
+<h2 id="roadmap">15. 단계별 로드맵</h2>
+<table>
+  <tr><th>단계</th><th>목표</th><th>완료 기준</th></tr>
+  <tr><td><b>0</b> 환경</td><td>Python 3.11, coqui-tts 설치, 모델 다운로드</td><td>import 성공, 모델 로드 성공</td></tr>
+  <tr><td><b>1</b> 첫 합성</td><td>참조 음성 녹음 → CLI 합성</td><td>내 목소리와 닮은 한국어 wav 1개</td></tr>
+  <tr><td><b>2</b> 전처리 모듈화</td><td>변환·잡음 제거·VAD·정규화 파이프라인</td><td>같은 녹음에서 전처리 전/후 결과 차이 확인</td></tr>
+  <tr><td><b>3</b> 평가 하네스</td><td>고정 문장 세트 + CER + 화자 유사도</td><td>설정을 바꿀 때 숫자로 비교</td></tr>
+  <tr><td><b>4</b> API 서버</td><td>FastAPI + 보이스 저장 + 캐시</td><td>curl로 업로드 → 합성 → wav 수신</td></tr>
+  <tr><td><b>5</b> UI</td><td>Gradio로 녹음/업로드/합성/재생</td><td>브라우저에서 end-to-end 동작</td></tr>
+  <tr><td><b>6</b> 파인튜닝</td><td>Colab에서 XTTS 또는 GPT-SoVITS 학습</td><td>제로샷 대비 유사도·CER 개선 확인</td></tr>
+  <tr><td><b>7</b> 확장</td><td>스트리밍, 다중 보이스, 동의 절차, 워터마크</td><td>시나리오별 점검</td></tr>
+</table>
+
+
+<h2 id="trouble">16. 문제 해결</h2>
+<table>
+  <tr><th>증상</th><th>원인 후보</th><th>대처</th></tr>
+  <tr><td>음색이 내 목소리와 다름</td><td>참조가 짧거나 잡음, 모델 한계</td><td>더 깨끗한 참조 여러 개 시도, 파인튜닝</td></tr>
+  <tr><td>같은 소리 반복, 끊김</td><td>자기회귀 불안정, 긴 문장</td><td>문장 분할, temperature↓, repetition_penalty↑</td></tr>
+  <tr><td>없는 소리/웅얼거림 삽입</td><td>환각</td><td>짧게 분할, 시드 바꿔 재생성</td></tr>
+  <tr><td>숫자·영어가 이상하게 읽힘</td><td>텍스트 정규화 부족</td><td>"3개"→"세 개", "AI"→"에이아이" 사전 처리</td></tr>
+  <tr><td>로봇 같은 톤</td><td>참조가 단조롭거나 낭독체</td><td>자연스러운 말투의 참조 사용</td></tr>
+  <tr><td>MPS 관련 에러</td><td>미지원 연산</td><td><code>PYTORCH_ENABLE_MPS_FALLBACK=1</code> 또는 CPU</td></tr>
+  <tr><td>메모리 부족</td><td>긴 텍스트, 큰 배치</td><td>문장 분할, 배치 감소</td></tr>
+  <tr><td>torchcodec 에러</td><td>PyTorch 2.9+ 오디오 I/O</td><td><code>pip install "coqui-tts[codec]"</code> (이미 적용)</td></tr>
+  <tr><td>학습 후 오히려 나빠짐</td><td>과적합, 잘못된 전사, 학습률 과다</td><td>이전 체크포인트, 데이터 교정, 학습률/에폭 감소</td></tr>
+</table>
+
+
+<h2 id="ethics">17. 윤리·라이선스</h2>
+<h3>동의와 책임</h3>
+<ul>
+  <li>본인 목소리만 클론한다. 가족·친구·연예인 등 타인은 <b>명시적 동의 없이 금지</b>.</li>
+  <li>음성 사칭은 사기, 명예훼손, 초상·인격권 침해로 이어질 수 있다. 딥페이크 규제는 나라마다 빠르게 바뀌고 있으니 공개 서비스는 현지 법을 확인한다.</li>
+</ul>
+<h3>공개 서비스를 만든다면</h3>
+<ul>
+  <li><b>본인 확인</b>: 서버가 무작위 문장을 제시하고 사용자가 그 자리에서 읽은 녹음을 참조와 비교(화자 유사도).</li>
+  <li><b>동의 기록</b>: 동의 체크, 시각, 계정 정보를 보이스 메타데이터에 저장.</li>
+  <li><b>워터마크/표시</b>: 합성 음성임을 나타내는 메타데이터 또는 비가청 워터마크(AudioSeal 등)를 검토.</li>
+  <li><b>남용 방지</b>: 요청 제한, 이용약관, 신고·삭제 절차, 로그.</li>
+  <li><b>데이터 보호</b>: 음성은 개인정보. 암호화 저장, 삭제 요청 시 완전 삭제.</li>
+</ul>
+<h3>모델 라이선스</h3>
+<ul>
+  <li><b>XTTS-v2</b>: Coqui Public Model License(CPML). <b>비상업적 사용</b> 조건이다. 수익을 내는 서비스에는 쓰면 안 된다. 정확한 조항은 모델 카드/라이선스 원문 확인.</li>
+  <li><b>GPT-SoVITS</b> 등 다른 모델: 코드 라이선스와 <b>가중치 라이선스</b>가 따로일 수 있다. 상업 목적이면 반드시 원문 확인.</li>
+</ul>
+
+
+<h2 id="glossary">18. 용어집</h2>
+<table>
+  <tr><th>용어</th><th>뜻</th></tr>
+  <tr><td>TTS</td><td>Text-to-Speech. 텍스트 → 음성</td></tr>
+  <tr><td>Zero-shot</td><td>학습 없이 참조만으로 새 화자 흉내</td></tr>
+  <tr><td>Fine-tuning</td><td>사전학습 모델을 내 데이터로 추가 학습</td></tr>
+  <tr><td>Mel spectrogram</td><td>시간×주파수 에너지 표현. 음향 모델의 전통적 중간 표현</td></tr>
+  <tr><td>Vocoder</td><td>멜/토큰 → 파형 변환기(HiFi-GAN 등)</td></tr>
+  <tr><td>VQ-VAE / DVAE</td><td>연속 신호를 이산 코드북 토큰으로 압축하는 모델</td></tr>
+  <tr><td>Autoregressive</td><td>이전 출력을 보고 다음 출력을 하나씩 생성</td></tr>
+  <tr><td>Speaker embedding</td><td>화자 특성을 담은 벡터</td></tr>
+  <tr><td>G2P</td><td>Grapheme-to-Phoneme. 글자 → 발음기호</td></tr>
+  <tr><td>VAD</td><td>음성 구간 검출</td></tr>
+  <tr><td>ASR</td><td>음성 인식(Whisper 등)</td></tr>
+  <tr><td>LUFS</td><td>청감 기준 라우드니스 단위</td></tr>
+  <tr><td>CER / WER</td><td>문자/단어 오류율</td></tr>
+  <tr><td>MOS</td><td>Mean Opinion Score. 사람이 매기는 1~5 점수</td></tr>
+  <tr><td>RTF</td><td>합성 시간 ÷ 음성 길이. 1 미만이면 실시간보다 빠름</td></tr>
+  <tr><td>Catastrophic forgetting</td><td>파인튜닝 중 기존 능력을 잊는 현상</td></tr>
+  <tr><td>Overfitting</td><td>학습 데이터에만 맞고 새 입력에 약해짐</td></tr>
+</table>
+
+
+<h2 id="refs">19. 참고 자료</h2>
+<p>아래는 검색해서 직접 확인할 키워드/저장소다. 버전과 문서는 자주 바뀌므로 최신 README를 기준으로 한다.</p>
+<ul>
+  <li>XTTS-v2 모델 카드 (Hugging Face <code>coqui/XTTS-v2</code>) 및 논문 "XTTS: a Massively Multilingual Zero-Shot Text-to-Speech Model"</li>
+  <li><code>idiap/coqui-ai-TTS</code> (PyPI: <code>coqui-tts</code>) — 유지되는 포크, <code>recipes/</code>에 XTTS 파인튜닝 예제</li>
+  <li><code>RVC-Boss/GPT-SoVITS</code> — WebUI, 학습 가이드, 버전별 변경점</li>
+  <li><code>SWivid/F5-TTS</code>, <code>FunAudioLLM/CosyVoice</code>, <code>fishaudio/fish-speech</code></li>
+  <li><code>Blaizzy/mlx-audio</code> — Apple Silicon용 MLX 음성 모델 모음</li>
+  <li><code>snakers4/silero-vad</code>, <code>Rikorose/DeepFilterNet</code>, <code>adefossez/demucs</code>, <code>SYSTRAN/faster-whisper</code></li>
+  <li><code>speechbrain/spkrec-ecapa-voxceleb</code> — 화자 유사도 측정</li>
+  <li><code>facebookresearch/audioseal</code> — 음성 워터마크</li>
+</ul>
+
+<p style="color:var(--muted); margin-top:48px; font-size:14px;">이 문서는 설계와 학습용 정리본이다. 모델 버전·수치·권장 설정은 구현하면서 실제 결과를 기준으로 수정해 나간다.</p>
+
+</main>
+</div>
+</body>
+</html>

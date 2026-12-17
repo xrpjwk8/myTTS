@@ -1,0 +1,17 @@
+# 음성 데이터·모델·산출물은 개인 데이터라 올리지 않음
+outputs/
+.venv/
+.venv-sovits/
+*.wav
+*.m4a
+*.zip
+models/
+weights/
+weights2/
+data/
+data2/
+recordings/
+dl/
+GPT-SoVITS/
+__pycache__/
+.DS_Store
