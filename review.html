@@ -142,7 +142,8 @@
 <table>
   <tr><th>단계</th><th>파일 / 도구</th></tr>
   <tr><td>녹음 대본</td><td><code>record_script.md</code> (파트 1~4), <code>record_script2.md</code> (파트 5~8, ㅎ 받침·격음화·연음 위주)</td></tr>
-  <tr><td>전처리 1차</td><td><code>prep.sh</code>, <code>slice_data.py</code>, <code>transcribe_align.py</code>, <code>finalize_data.py</code></td></tr>
+  <tr><td>전처리 1차</td><td><code>slice_data.py</code>, <code>transcribe_align.py</code>, <code>finalize_data.py</code></td></tr>
+  <tr><td>별도 도구</td><td><code>prep.sh</code>: 녹음 하나를 24kHz mono로 바꾸고 무음 제거·음량 정규화 (학습 파이프라인에는 안 씀)</td></tr>
   <tr><td>전처리 2차</td><td><code>prep2.py</code>, <code>finalize_data2.py</code></td></tr>
   <tr><td>학습</td><td>Colab 노트북 + GPT-SoVITS WebUI (<code>colab_train.ipynb</code>)</td></tr>
   <tr><td>비교</td><td><code>ft_compare.py</code>, <code>ft_cer.py</code>, <code>ab_v2.py</code></td></tr>
@@ -208,7 +209,7 @@
 <h3>처리 파이프라인</h3>
 <ol>
   <li><b>변환</b>: m4a → 32kHz mono wav (<code>ffmpeg -ac 1 -ar 32000</code>). 2차에는 <code>highpass=f=70</code>으로 70Hz 이하 저역 잡음(웅웅 소리)을 제거.</li>
-  <li><b>슬라이싱</b>: 긴 녹음을 무음 구간 기준으로 3~10초 조각으로 자른다 (GPT-SoVITS의 <code>slicer2</code>, 임계 −40 dB 등).</li>
+  <li><b>슬라이싱</b>: 긴 녹음을 무음 구간 기준으로 3~10초 조각으로 자른다 (GPT-SoVITS의 <code>slicer2</code>). 1·2차 설정: <code>-40 4500 700 10 700</code> = 무음 기준 −40 dB, 최소 길이 4500ms, 최소 무음 간격 700ms, hop 10ms, 남길 무음 700ms. 1차는 <code>python slice_data.py -40 4500 700 10 700</code>처럼 인자로 줘야 해(코드 기본값과 다름). 값이 바뀌면 파일 이름이 달라져 <code>DROP</code>/<code>FIX</code> 교정이 적용되지 않아.</li>
   <li><b>전사(ASR)</b>: faster-whisper(small)로 각 조각의 글자를 얻는다.</li>
   <li><b>대본 정렬</b>: Whisper 결과를 <b>원래 대본</b>과 <code>difflib</code>로 맞춰서, 오타 가득한 ASR 결과 대신 <b>정확한 대본 문장</b>을 라벨로 쓴다.</li>
   <li><b>재녹음 처리</b>: 같은 문장을 여러 번 읽었으면 <b>마지막 테이크만</b> 남긴다 (사용자 지시).</li>

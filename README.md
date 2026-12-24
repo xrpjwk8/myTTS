@@ -27,7 +27,9 @@
 
 1. 대본 녹음: `record_script.md`(파트 1~4), `record_script2.md`(파트 5~8, ㅎ 받침·격음화·연음 위주)
 2. 전처리: ffmpeg 32kHz mono → slicer → faster-whisper 전사 → 대본과 정렬(재녹음은 마지막 테이크만 사용)
-   - 1차: `prep.sh`, `slice_data.py`, `transcribe_align.py`, `finalize_data.py`
+   - 1차: `slice_data.py`, `transcribe_align.py`, `finalize_data.py` (순서대로)
+   - 1차 자르기 설정: `python slice_data.py -40 4500 700 10 700` (무음 기준 dB, 최소 길이, 최소 무음 간격, hop, 남길 무음. 뒤 4개는 ms). 코드 기본값과 다르며, 값이 바뀌면 파일 이름이 달라져 `finalize_data.py`의 `DROP`/`FIX`가 적용되지 않음. 2차 `prep2.py`도 같은 값
+   - `prep.sh`는 학습 파이프라인과 별개: 녹음 하나를 24kHz mono로 바꾸고 앞뒤 무음 제거·음량 정규화
    - 2차: `prep2.py`, `finalize_data2.py` (1차 59클립 + 2차 67클립 = 126클립, 9.9분)
 3. 학습: Google Colab T4, GPT-SoVITS WebUI (`colab_train.ipynb` 참고)
    - SoVITS 8 epoch(batch 7), GPT 12 epoch(batch 7), v2Pro
